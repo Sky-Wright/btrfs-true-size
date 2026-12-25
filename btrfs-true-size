@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""Show clean File Size vs. True Btrfs Disk Usage (GUI dialog or terminal)."""
+
+import html
+import os
+import re
+import subprocess
+import sys
+
+
+def fmt_bytes(n: int) -> str:
+    units = ["B", "KiB", "MiB", "GiB", "TiB"]
+    val = float(n)
+    for u in units:
+        if abs(val) < 1024.0 or u == units[-1]:
+            return f"{val:.2f} {u}" if u != "B" else f"{int(val)} B"
+        val /= 1024.0
+    return f"{n} B"
+
+
+def main() -> int:
+    targets = sys.argv[1:]
+    if not targets:
+        print("Usage: btrfs-true-size <path> [path ...]")
+        return 1
+
+    use_gui = not sys.stdout.isatty() and bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+    label = os.path.basename(targets[0].rstrip("/")) or targets[0]
+    if len(targets) > 1:
+        label = f"{len(targets)} selected items"
+
+    progress_ref = None
+    if use_gui:
+        try:
+            p = subprocess.run(
+                ["kdialog", "--title", "True Btrfs Size", "--progressbar", f"Scanning {label}...", "0"],
+                capture_output=True, text=True, check=False
+            )
+            if p.returncode == 0 and p.stdout.strip():
+                progress_ref = p.stdout.strip()
+        except Exception:
+            progress_ref = None
+
+    try:
+        cmd = ["sudo", "-n", "/usr/bin/compsize", "-b", "-x", "--", *targets]
+        res = subprocess.run(cmd, capture_output=True, text=True, check=False)
+        if res.returncode != 0 and "password is required" in (res.stderr or "").lower():
+            cmd = ["pkexec", "/usr/bin/compsize", "-b", "-x", "--", *targets]
+            res = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    finally:
+        if progress_ref:
+            try:
+                parts = progress_ref.split()
+                if len(parts) == 2:
+                    subprocess.run(["qdbus6", parts[0], parts[1], "close"], capture_output=True, check=False)
+                else:
+                    subprocess.run(["qdbus6", progress_ref, "close"], capture_output=True, check=False)
+            except Exception:
+                pass
+
+    if res.returncode != 0:
+        err = (res.stderr or res.stdout or "Unknown error").strip()
+        if "not a btrfs" in err.lower() or "inappropriate ioctl" in err.lower():
+            msg = f"{label}\n\nNot on a Btrfs filesystem (no Btrfs compression stats available)."
+        else:
+            msg = f"{label}\n\nError running compsize:\n{err}"
+        if use_gui:
+            subprocess.run(["kdialog", "--title", "True Btrfs Size", "--error", msg], check=False)
+        else:
+            print(msg, file=sys.stderr)
+        return 1
+
+    # Parse: TOTAL       40%      7412345678    18253611008   17179869184
+    m = re.search(r"^TOTAL\s+(\d+%)\s+(\d+)\s+(\d+)\s+(\d+)", res.stdout, re.MULTILINE)
+    if not m:
+        msg = f"{label}\n\n{res.stdout.strip()}"
+        if use_gui:
+            subprocess.run(["kdialog", "--title", "True Btrfs Size", "--msgbox", msg], check=False)
+        else:
+            print(msg)
+        return 0
+
+    perc = m.group(1)
+    disk_bytes = int(m.group(2))
+    uncomp_bytes = int(m.group(3))
+    saved_bytes = max(0, uncomp_bytes - disk_bytes)
+
+    if use_gui:
+        safe_label = html.escape(label)
+        html_msg = (
+            f"<b>{safe_label}</b><hr>"
+            f"<table cellspacing='4' cellpadding='2'>"
+            f"<tr><td align='left'>File Size (Uncompressed):</td>"
+            f"<td align='right'>&nbsp;&nbsp;<b>{fmt_bytes(uncomp_bytes)}</b></td><td></td></tr>"
+            f"<tr><td align='left'>True Disk Usage (Btrfs):</td>"
+            f"<td align='right'>&nbsp;&nbsp;<b>{fmt_bytes(disk_bytes)}</b></td>"
+            f"<td align='left'>&nbsp;({perc})</td></tr>"
+            f"<tr><td align='left'>Space Saved:</td>"
+            f"<td align='right'>&nbsp;&nbsp;<b>{fmt_bytes(saved_bytes)}</b></td><td></td></tr>"
+            f"</table>"
+        )
+        subprocess.run(
+            ["kdialog", "--title", "True Btrfs Size", "--icon", "drive-harddisk", "--msgbox", html_msg],
+            check=False
+        )
+    else:
+        msg = (
+            f"{label}\n"
+            f"{'─' * 36}\n"
+            f"File Size (Uncompressed):  {fmt_bytes(uncomp_bytes)}\n"
+            f"True Disk Usage (Btrfs):   {fmt_bytes(disk_bytes)}  ({perc})\n"
+            f"Space Saved:               {fmt_bytes(saved_bytes)}"
+        )
+        print(msg)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

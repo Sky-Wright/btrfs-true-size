@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Service
+MimeType=inode/directory;all/allfiles;
+Actions=btrfsTrueSize;
+X-KDE-Priority=TopLevel
+
+[Desktop Action btrfsTrueSize]
+Name=True Btrfs Size
+Icon=drive-harddisk
+Exec=@BIN_PATH@ %F
