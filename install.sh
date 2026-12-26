@@ -29,9 +29,10 @@ if [ "${#MISSING[@]}" -gt 0 ]; then
     fi
 fi
 
-echo "==> Installing btrfs-true-size to $BIN_PATH"
+echo "==> Installing btrfs-true-size to $BIN_PATH (with shorthand symlink 'bts')"
 mkdir -p "$BIN_DIR" "$MENU_DIR"
 install -m 755 "$SCRIPT_DIR/btrfs-true-size" "$BIN_PATH"
+ln -sf "$BIN_PATH" "$BIN_DIR/bts"
 
 echo "==> Installing KDE Dolphin Service Menu to $DESKTOP_PATH"
 sed "s|@BIN_PATH@|$BIN_PATH|g" "$SCRIPT_DIR/btrfs-true-size.desktop" > "$DESKTOP_PATH"

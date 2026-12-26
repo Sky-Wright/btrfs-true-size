@@ -20,12 +20,16 @@ def fmt_bytes(n: int) -> str:
 
 def main() -> int:
     targets = sys.argv[1:]
+    if any(a in ("-h", "--help") for a in targets):
+        print("Usage: bts [path ...]  (or: btrfs-true-size [path ...])")
+        print("Defaults to the current directory (.) if no path is given.")
+        return 0
     if not targets:
-        print("Usage: btrfs-true-size <path> [path ...]")
-        return 1
+        targets = ["."]
 
     use_gui = not sys.stdout.isatty() and bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
-    label = os.path.basename(targets[0].rstrip("/")) or targets[0]
+    abs_first = os.path.abspath(targets[0])
+    label = os.path.basename(abs_first.rstrip("/")) or abs_first
     if len(targets) > 1:
         label = f"{len(targets)} selected items"
 

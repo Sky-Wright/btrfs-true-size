@@ -30,7 +30,7 @@ cd btrfs-true-size
 
 `install.sh` will:
 1. Check for `compsize`, `kdialog`, and `python3` (and offer to install any missing packages via `pacman`).
-2. Install the script to `~/.local/bin/btrfs-true-size`.
+2. Install the script to `~/.local/bin/btrfs-true-size` and the shorthand symlink `~/.local/bin/bts`.
 3. Install the Dolphin Service Menu to `~/.local/share/kio/servicemenus/btrfs-true-size.desktop`.
 
 Reopen Dolphin if it was already running, then **right-click any file or folder → True Btrfs Size**.
@@ -49,7 +49,9 @@ sudo chmod 440 /etc/sudoers.d/compsize
 ## CLI Usage
 
 ```bash
-btrfs-true-size /path/to/folder
+bts                     # check current directory (.)
+bts /path/to/folder     # check a specific file or folder
+btrfs-true-size /path   # full command name also works
 ```
 
 Example output:
